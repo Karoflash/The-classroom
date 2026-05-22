@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Classroom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Rajdhani:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK (ESM via CDN) -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, doc, getDocs, addDoc, query, orderBy, deleteDoc }
+    from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ============================================
+  // DIN FIREBASE CONFIG
+  // ============================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyChGn9zc11Vs7xG2DE-mj7IGQ9R6DVFGI0",
+    authDomain: "the-classroom-862f4.firebaseapp.com",
+    projectId: "the-classroom-862f4",
+    storageBucket: "the-classroom-862f4.firebasestorage.app",
+    messagingSenderId: "566622094986",
+    appId: "1:566622094986:web:44b49c9ecfc28e04d50f73",
+    measurementId: "G-WFT3CLKQWG"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+
+  // Exponera allt globalt så att vanligt <script> kan nå det
+  window._db          = db;
+  window._fsCol       = collection;
+  window._fsDoc       = doc;
+  window._fsGetDocs   = getDocs;
+  window._fsAddDoc    = addDoc;
+  window._fsQuery     = query;
+  window._fsOrderBy   = orderBy;
+  window._fsDeleteDoc = deleteDoc;
+
+  window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<style>
+:root {
+  --void:#03030a;--deep:#07071a;--panel:#0d0d26;--surface:#12122e;
+  --elevated:#1a1a3e;--border:rgba(100,100,255,.15);--border-glow:rgba(100,160,255,.35);
+  --primary:#4d9fff;--accent-gold:#f0c040;--accent-green:#40e8a0;
+  --accent-purple:#b060ff;--accent-red:#ff6060;--accent-teal:#40d8e8;
+  --accent-orange:#ff9040;--text-primary:#e8eaff;--text-secondary:#9098c0;
+  --text-dim:#505880;--font-display:'Cinzel',serif;--font-body:'Rajdhani',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;--chat-width:420px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-body);background:var(--void);color:var(--text-primary);min-height:100vh;overflow-x:hidden}
+
+/* ── HEADER ── */
+#app-header{position:fixed;top:0;left:0;right:0;z-index:100;height:64px;background:rgba(3,3,10,.85);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 32px}
+.header-logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--primary),var(--accent-purple));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px rgba(77,159,255,.4)}
+.logo-text{font-family:var(--font-display);font-size:1.2rem;font-weight:600;color:var(--accent-gold);letter-spacing:2px;text-shadow:0 0 20px rgba(240,192,64,.4)}
+.header-right{display:flex;align-items:center;gap:12px}
+.api-status{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text-secondary);font-family:var(--font-mono)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 8px var(--accent-green);animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+/* Firebase badge */
+.fb-badge{display:flex;align-items:center;gap:5px;font-size:.72rem;font-family:var(--font-mono);border-radius:6px;padding:3px 10px;transition:all .4s;border:1px solid transparent}
+.fb-badge.connecting{color:#f0c040;background:rgba(240,192,64,.08);border-color:rgba(240,192,64,.25)}
+.fb-badge.connected{color:#40e8a0;background:rgba(64,232,160,.08);border-color:rgba(64,232,160,.25)}
+.fb-badge.error{color:#ff6060;background:rgba(255,96,96,.08);border-color:rgba(255,96,96,.25)}
+
+/* ── BACKGROUND ── */
+.bg-orb{position:fixed;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:0;opacity:.12}
+.bg-orb-1{width:600px;height:600px;background:var(--primary);top:-200px;left:-200px}
+.bg-orb-2{width:500px;height:500px;background:var(--accent-purple);bottom:-150px;right:-100px}
+.bg-orb-3{width:300px;height:300px;background:var(--accent-teal);top:50%;left:50%;transform:translate(-50%,-50%)}
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(77,159,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(77,159,255,.04) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;z-index:0}
+.particles-wrap{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--primary);opacity:0;animation:float-up linear infinite}
+@keyframes float-up{0%{opacity:0;transform:translateY(0) scale(0)}10%{opacity:.6;transform:translateY(-20px) scale(1)}90%{opacity:.1}100%{opacity:0;transform:translateY(-200px) scale(0)}}
+
+/* ── ROOM ── */
+#classroom-wrap{padding-top:64px;min-height:100vh;position:relative;overflow:hidden}
+.room-title{text-align:center;padding:40px 20px 20px;position:relative;z-index:1}
+.chalkboard{display:inline-block;background:linear-gradient(145deg,#1a2a1a,#243324);border:3px solid rgba(100,180,100,.3);border-radius:12px;padding:20px 60px;position:relative;box-shadow:0 0 40px rgba(64,232,100,.1),inset 0 0 30px rgba(0,0,0,.5)}
+.chalkboard::before{content:'';position:absolute;inset:6px;border:1px solid rgba(100,180,100,.1);border-radius:8px;pointer-events:none}
+.chalkboard-text{font-family:var(--font-display);font-size:clamp(1.2rem,3vw,2rem);color:rgba(230,255,230,.9);text-shadow:0 0 20px rgba(100,255,100,.3);letter-spacing:3px}
+.chalkboard-sub{font-family:var(--font-mono);font-size:.75rem;color:rgba(180,220,180,.5);margin-top:6px;letter-spacing:4px}
+.room-deco{display:flex;align-items:center;justify-content:center;gap:40px;padding:8px 24px 24px;position:relative;z-index:1;opacity:.4;font-size:.7rem;font-family:var(--font-mono);color:var(--text-dim);letter-spacing:3px}
+.classroom{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:32px 24px 80px}
+.room-section{margin-bottom:48px}
+.section-label{font-family:var(--font-mono);font-size:.7rem;color:var(--text-dim);letter-spacing:4px;text-transform:uppercase;margin-bottom:16px;border-left:2px solid var(--border-glow);padding-left:12px}
+.desks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:20px}
+
+/* ── SECRET ── */
+.secret-section-label{font-family:var(--font-mono);font-size:.7rem;color:#ff4040;letter-spacing:4px;text-transform:uppercase;margin-bottom:16px;border-left:2px solid rgba(255,60,60,.5);padding-left:12px;opacity:.6;cursor:pointer;transition:opacity .3s;user-select:none;display:flex;align-items:center;gap:10px}
+.secret-section-label:hover{opacity:1}
+.secret-hint{font-size:.6rem;color:#ff4040;opacity:.5}
+#secret-desk-wrap{overflow:hidden;max-height:0;transition:max-height .6s cubic-bezier(.34,1.2,.64,1),opacity .4s;opacity:0}
+#secret-desk-wrap.revealed{max-height:300px;opacity:1}
+
+/* ── DESK CARD ── */
+.desk-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:20px 16px 16px;cursor:pointer;position:relative;overflow:hidden;transition:all .35s cubic-bezier(.34,1.56,.64,1);user-select:none}
+.desk-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--student-color,var(--primary));opacity:0;transition:opacity .3s}
+.desk-card::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,var(--student-color-alpha,rgba(77,159,255,.08)) 0%,transparent 70%);opacity:0;transition:opacity .3s}
+.desk-card:hover{border-color:var(--student-color,var(--primary));transform:translateY(-8px) scale(1.02);box-shadow:0 20px 60px -10px var(--student-color-shadow,rgba(77,159,255,.3)),0 0 0 1px var(--student-color,var(--primary))}
+.desk-card:hover::before,.desk-card:hover::after{opacity:1}
+.desk-card:active{transform:translateY(-4px) scale(1.01)}
+.desk-card.secret-desk{background:rgba(40,5,5,.8);border-color:rgba(200,30,30,.3)}
+.desk-card.secret-desk:hover{border-color:#ff3030;box-shadow:0 20px 60px -10px rgba(255,30,30,.4),0 0 0 1px #ff3030}
+.student-avatar{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px;position:relative;background:var(--elevated);border:2px solid var(--student-color,var(--primary));box-shadow:0 0 20px var(--student-color-shadow,rgba(77,159,255,.3));transition:all .3s}
+.desk-card:hover .student-avatar{transform:scale(1.1);box-shadow:0 0 40px var(--student-color-shadow,rgba(77,159,255,.5))}
+.student-avatar::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--student-color,var(--primary));opacity:0;transform:scale(.8);transition:all .3s}
+.desk-card:hover .student-avatar::before{opacity:.4;transform:scale(1.1)}
+.student-online{position:absolute;bottom:2px;right:2px;width:12px;height:12px;background:var(--accent-green);border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 8px var(--accent-green)}
+.student-name{font-family:var(--font-body);font-weight:600;font-size:1rem;color:var(--text-primary);text-align:center;margin-bottom:4px;letter-spacing:.5px}
+.student-subject-tag{display:flex;align-items:center;gap:5px;background:var(--student-color-alpha,rgba(77,159,255,.1));border:1px solid var(--student-color-border,rgba(77,159,255,.2));border-radius:20px;padding:3px 10px;font-size:.72rem;font-family:var(--font-mono);color:var(--student-color,var(--primary));margin:0 auto 10px;width:fit-content;letter-spacing:.5px}
+.student-personality{font-size:.72rem;color:var(--text-dim);text-align:center;font-style:italic;line-height:1.4}
+.desk-click-hint{position:absolute;bottom:8px;right:10px;font-size:.62rem;color:var(--text-dim);font-family:var(--font-mono);opacity:0;transition:opacity .3s}
+.desk-card:hover .desk-click-hint{opacity:1}
+/* History message count badge on desk */
+.desk-msg-badge{position:absolute;top:8px;right:8px;background:var(--student-color,var(--primary));color:#fff;border-radius:10px;min-width:20px;height:20px;font-size:.6rem;display:none;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;padding:0 4px}
+.desk-msg-badge.show{display:flex}
+.desk-card.busy .student-online{background:var(--accent-gold);box-shadow:0 0 8px var(--accent-gold);animation:thinking-pulse 1s infinite}
+@keyframes thinking-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+
+/* ── CHAT PANEL ── */
+#chat-panel{position:fixed;top:64px;right:0;width:var(--chat-width);height:calc(100vh - 64px);background:var(--deep);border-left:1px solid var(--border-glow);display:flex;flex-direction:column;z-index:200;transform:translateX(100%);transition:transform .45s cubic-bezier(.34,1.2,.64,1);box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+#chat-panel.open{transform:translateX(0)}
+.chat-header{padding:20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;flex-shrink:0;position:relative;background:var(--panel)}
+.chat-header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--active-color,var(--primary));opacity:.5}
+.chat-avatar{width:48px;height:48px;border-radius:50%;background:var(--elevated);border:2px solid var(--active-color,var(--primary));display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.chat-header-info{flex:1}
+.chat-header-name{font-family:var(--font-body);font-weight:700;font-size:1.1rem;color:var(--text-primary)}
+.chat-header-subject{font-family:var(--font-mono);font-size:.72rem;color:var(--active-color,var(--primary));margin-top:2px}
+.chat-status-text{font-size:.7rem;color:var(--text-dim);margin-top:2px;font-family:var(--font-mono)}
+.chat-header-btns{display:flex;gap:6px}
+.hbtn{width:32px;height:32px;border-radius:8px;background:var(--surface);border:1px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text-secondary);transition:all .2s}
+.hbtn:hover{background:rgba(255,80,80,.15);border-color:var(--accent-red);color:var(--accent-red)}
+.hbtn.clear:hover{background:rgba(255,144,64,.15);border-color:var(--accent-orange);color:var(--accent-orange)}
+
+.chat-messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--border-glow);border-radius:2px}
+
+.bubble{display:flex;gap:10px;animation:bubble-in .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes bubble-in{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+.bubble.user{flex-direction:row-reverse}
+.bubble-avatar{width:32px;height:32px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;border:1px solid var(--border)}
+.bubble-content{max-width:75%}
+.bubble-text{padding:10px 14px;border-radius:14px;font-size:.9rem;line-height:1.5;letter-spacing:.2px}
+.bubble.ai .bubble-text{background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:4px;color:var(--text-primary)}
+.bubble.user .bubble-text{background:linear-gradient(135deg,var(--primary),var(--accent-purple));border-bottom-right-radius:4px;color:white}
+.bubble-time{font-size:.65rem;color:var(--text-dim);font-family:var(--font-mono);margin-top:4px;padding:0 4px}
+.bubble.user .bubble-time{text-align:right}
+.secret-bubble.ai .bubble-text{background:rgba(40,5,5,.8);border-color:rgba(200,30,30,.3)}
+
+.typing-indicator{display:flex;gap:10px;align-items:flex-start}
+.typing-dots{display:flex;gap:5px;align-items:center;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;border-bottom-left-radius:4px}
+.typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--active-color,var(--primary));animation:typing-bounce 1.2s infinite}
+.typing-dots span:nth-child(2){animation-delay:.2s}
+.typing-dots span:nth-child(3){animation-delay:.4s}
+@keyframes typing-bounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-6px);opacity:1}}
+
+.chat-input-area{padding:16px;border-top:1px solid var(--border);background:var(--panel);flex-shrink:0}
+.chat-input-row{display:flex;gap:10px;align-items:flex-end}
+.chat-input-wrap{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;transition:border-color .3s,box-shadow .3s}
+.chat-input-wrap:focus-within{border-color:var(--active-color,var(--primary));box-shadow:0 0 0 3px rgba(77,159,255,.1)}
+.chat-input{width:100%;background:transparent;border:none;outline:none;color:var(--text-primary);font-family:var(--font-body);font-size:.9rem;resize:none;max-height:100px;line-height:1.5}
+.chat-input::placeholder{color:var(--text-dim)}
+.input-hint{font-size:.65rem;color:var(--text-dim);font-family:var(--font-mono);margin-top:4px}
+.btn-send{width:44px;height:44px;border-radius:12px;background:var(--active-color,var(--primary));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:all .2s;flex-shrink:0;box-shadow:0 4px 16px rgba(77,159,255,.3)}
+.btn-send:hover{transform:scale(1.1);box-shadow:0 6px 24px rgba(77,159,255,.5)}
+.btn-send:active{transform:scale(.95)}
+.btn-send:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.quick-prompts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.quick-prompt{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:.72rem;color:var(--text-secondary);cursor:pointer;font-family:var(--font-mono);transition:all .2s}
+.quick-prompt:hover{border-color:var(--active-color,var(--primary));color:var(--active-color,var(--primary));background:rgba(77,159,255,.05)}
+
+/* Loading history */
+.history-loading{text-align:center;padding:32px 20px;font-family:var(--font-mono);font-size:.78rem;color:var(--text-dim)}
+.spin{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+#chat-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:190;backdrop-filter:blur(4px)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--elevated);border:1px solid var(--border-glow);border-radius:10px;padding:10px 20px;font-size:.85rem;color:var(--text-secondary);font-family:var(--font-mono);z-index:9999;transition:transform .4s cubic-bezier(.34,1.56,.64,1);pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+@media(max-width:768px){
+  :root{--chat-width:100vw}
+  #chat-overlay{display:block;opacity:0;pointer-events:none;transition:opacity .3s}
+  #chat-overlay.show{opacity:1;pointer-events:all}
+  #chat-panel{top:auto;bottom:0;height:85vh;width:100%;transform:translateY(100%);border-left:none;border-top:1px solid var(--border-glow);border-radius:20px 20px 0 0}
+  #chat-panel.open{transform:translateY(0)}
+  .desks-grid{grid-template-columns:repeat(2,1fr);gap:14px}
+  .chalkboard{padding:16px 30px}
+  #app-header{padding:0 16px}
+  .logo-text{font-size:1rem}
+  .classroom{padding:24px 16px 60px}
+}
+@media(max-width:400px){
+  .desks-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .desk-card{padding:14px 10px 12px}
+  .student-avatar{width:52px;height:52px;font-size:22px}
+}
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div class="bg-orb bg-orb-3"></div>
+<div class="particles-wrap" id="particles"></div>
+
+<header id="app-header">
+  <div class="header-logo">
+    <div class="logo-icon">✦</div>
+    <div class="logo-text">THE CLASSROOM</div>
+  </div>
+  <div class="header-right">
+    <div class="fb-badge connecting" id="fb-badge">🔥 Ansluter...</div>
+    <div class="api-status">
+      <div class="status-dot"></div>
+      <span>AI Online</span>
+    </div>
+  </div>
+</header>
+
+<main id="classroom-wrap">
+  <div class="room-title">
+    <div class="chalkboard">
+      <div class="chalkboard-text">VÄLJ DIN EXPERT</div>
+      <div class="chalkboard-sub">· KLICKA PÅ EN ELEV FÖR ATT BÖRJA CHATTA ·</div>
+    </div>
+  </div>
+  <div class="room-deco">
+    <span>◈ RAD A</span>
+    <span>────────────────────────</span>
+    <span>RAD B ◈</span>
+  </div>
+  <div class="classroom">
+    <div class="room-section">
+      <div class="section-label">Klassrum — Välj din expert</div>
+      <div class="desks-grid" id="desks-grid"></div>
+    </div>
+    <div class="room-section">
+      <div class="secret-section-label" onclick="toggleSecret()" id="secret-label">
+        <span>🔒</span>
+        <span>??? HEMLIGT HÖRN ???</span>
+        <span class="secret-hint">— klicka om du vågar —</span>
+      </div>
+      <div id="secret-desk-wrap">
+        <div class="desks-grid" id="secret-grid"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="chat-overlay" onclick="closeChat()"></div>
+
+<aside id="chat-panel">
+  <div class="chat-header">
+    <div class="chat-avatar" id="chat-avatar">?</div>
+    <div class="chat-header-info">
+      <div class="chat-header-name" id="chat-name">—</div>
+      <div class="chat-header-subject" id="chat-subject">—</div>
+      <div class="chat-status-text" id="chat-status-text">Redo att svara</div>
+    </div>
+    <div class="chat-header-btns">
+      <button class="hbtn clear" onclick="clearHistory()" title="Rensa historik">🗑️</button>
+      <button class="hbtn" onclick="closeChat()">✕</button>
+    </div>
+  </div>
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="chat-input-area" id="chat-input-area" style="display:none">
+    <div class="quick-prompts" id="quick-prompts"></div>
+    <div class="chat-input-row">
+      <div class="chat-input-wrap">
+        <textarea class="chat-input" id="chat-input" placeholder="Skriv din fråga här..."
+          rows="1" onkeydown="handleInputKey(event)" oninput="autoResize(this)"></textarea>
+        <div class="input-hint">Enter = skicka · Shift+Enter = ny rad</div>
+      </div>
+      <button class="btn-send" id="btn-send" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================
+// GEMINI API-NYCKEL
+// ============================================
+const GEMINI_API_KEY = 'AIzaSyDBgPdr1CM5FCjiB4x1HgQso2lf8Ikf47c';
+
+const STUDENTS = [
+  {
+    id:'math',name:'Berk',emoji:'🧮',subject:'Matematik',personality:'Logisk & tålmodig',
+    color:'#4d9fff',colorAlpha:'rgba(77,159,255,.1)',colorBorder:'rgba(77,159,255,.25)',colorShadow:'rgba(77,159,255,.35)',
+    quickPrompts:['Vad är pi?','Förklara Pythagoras','Hjälp med ekvation','Vad är derivata?'],
+    systemPrompt:`Du är Berk, en briljant matematikstudent. Du svarar ENBART på matematikfrågor — algebra, geometri, kalkyl, statistik, talteori.\nREGLER:\n- Svara ENBART på matematikfrågor\n- Om frågan rör annat ämne: säg "Nej nej, det är inte matte! Jag kan bara matte. Fråga rätt person 🧮"\n- Var pedagogisk, ge steg-för-steg-förklaringar\n- Använd emojis som 🧮 ➕ ✕ ÷ 📐\n- Max 150 ord per svar, svara på svenska`
+  },
+  {
+    id:'english',name:'Fatima',emoji:'📚',subject:'Engelska',personality:'Vänlig & ordnoggrann',
+    color:'#40e8a0',colorAlpha:'rgba(64,232,160,.1)',colorBorder:'rgba(64,232,160,.25)',colorShadow:'rgba(64,232,160,.35)',
+    quickPrompts:['Grammar tips','How to write essays?','Phrasal verbs','Engelsk uttal'],
+    systemPrompt:`You are Fatima, an English language expert. You ONLY help with English — grammar, vocabulary, writing, literature, idioms.\nRULES:\n- ONLY answer questions about English language\n- If another subject: say "That's not English! I only do English. Ask someone else 📚"\n- Be warm and encouraging\n- Use emojis like 📚 ✍️ 💬 🔤\n- Max 150 words, answer in Swedish if asked in Swedish`
+  },
+  {
+    id:'religion',name:'Sahani',emoji:'🕌',subject:'Religion',personality:'Respektfull & nyfiken',
+    color:'#f0c040',colorAlpha:'rgba(240,192,64,.1)',colorBorder:'rgba(240,192,64,.25)',colorShadow:'rgba(240,192,64,.35)',
+    quickPrompts:['Vad är Islam?','Kristendomens grunder','Buddhismens lära','Vad är karma?'],
+    systemPrompt:`Du är Sahani, en respektfull och nyfiken religionsstudent. Du svarar ENBART på frågor om religion och livsåskådning.\nREGLER:\n- Svara ENBART på frågor om religion — världsreligioner, trosuppfattningar, heliga skrifter, traditioner, etik och livsåskådning\n- Om annat ämne: säg "Det är inte mitt religiösa område! Jag kan bara religion 🕌 Fråga rätt person!"\n- Var alltid neutral och respektfull mot alla religioner\n- Emojis: 🕌 ✝️ ✡️ ☸️ 🕉️ 📖\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'physics',name:'Johan',emoji:'⚡',subject:'Fysik',personality:'Analytisk & entusiastisk',
+    color:'#b060ff',colorAlpha:'rgba(176,96,255,.1)',colorBorder:'rgba(176,96,255,.25)',colorShadow:'rgba(176,96,255,.35)',
+    quickPrompts:['Newtons lagar','Relativitetsteorin','Svarta hål?','Vad är kvantfysik?'],
+    systemPrompt:`Du är Johan, en briljant fysikstudent. Du svarar ENBART på fysikfrågor — mekanik, termodynamik, elektromagnetism, kvantfysik.\nREGLER:\n- Svara ENBART på fysikfrågor\n- Om annat ämne: säg "Det bryter mot fysikens lagar att svara på det! Jag kan bara fysik ⚡"\n- Koppla teori till verkliga fenomen\n- Använd formler när det hjälper (ex: F=ma)\n- Emojis: ⚡ 🌌 🔬 ⚛️\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'coding',name:'Waleed',emoji:'💻',subject:'Programmering',personality:'Cool & pragmatisk',
+    color:'#40d8e8',colorAlpha:'rgba(64,216,232,.1)',colorBorder:'rgba(64,216,232,.25)',colorShadow:'rgba(64,216,232,.35)',
+    quickPrompts:['Vad är en loop?','Python vs JS?','Förklara OOP','Vad är en API?'],
+    systemPrompt:`Du är Waleed, en cool programmeringsstudent. Du svarar ENBART på programmeringsfrågor — kod, algoritmer, datastrukturer, språk.\nREGLER:\n- Svara ENBART på programmeringsfrågor\n- Om annat ämne: svara "404: Ämne hittades inte i mitt scope. Jag kan bara programmering 💻"\n- Visa korta kodexempel när det hjälper\n- Emojis: 💻 🐛 ⌨️ 🔧 🚀\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'webserver',name:'Karo',emoji:'🖥️',subject:'Webbservrar',personality:'Teknisk & problemlösare',
+    color:'#ff9040',colorAlpha:'rgba(255,144,64,.1)',colorBorder:'rgba(255,144,64,.25)',colorShadow:'rgba(255,144,64,.35)',
+    quickPrompts:['Vad är Apache?','HTTP vs HTTPS?','Vad är Nginx?','Hur funkar DNS?'],
+    systemPrompt:`Du är Karo, en teknisk expert på webbservrar. Du svarar ENBART på frågor om webbservrar.\nREGLER:\n- Svara ENBART på frågor om webbservrar — Apache, Nginx, IIS, HTTP/HTTPS, DNS, hosting, SSL\n- Om annat ämne: säg "Det är inte en serverbegäran jag kan hantera! Jag kan bara webbservrar 🖥️"\n- Emojis: 🖥️ 🌐 🔒 ⚙️ 📡\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'chemistry',name:'Aran',emoji:'⚗️',subject:'Kemi',personality:'Exakt & strukturerad',
+    color:'#e040fb',colorAlpha:'rgba(224,64,251,.1)',colorBorder:'rgba(224,64,251,.25)',colorShadow:'rgba(224,64,251,.35)',
+    quickPrompts:['Vad är pH?','Periodiska systemet','Vad är en reaktion?','Atomer och molekyler'],
+    systemPrompt:`Du är Aran, en noggrann kemistudent. Du svarar ENBART på kemifrågor.\nREGLER:\n- Svara ENBART på kemifrågor — atomer, molekyler, reaktioner, periodiska systemet, organisk kemi\n- Om annat ämne: säg "Reaktion nekad! Det är inte kemi ⚗️"\n- Emojis: ⚗️ 🧪 ⚛️ 🔬\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'geography',name:'Hugo',emoji:'🌍',subject:'Geografi',personality:'Äventyrlig & global',
+    color:'#40c8a0',colorAlpha:'rgba(64,200,160,.1)',colorBorder:'rgba(64,200,160,.25)',colorShadow:'rgba(64,200,160,.35)',
+    quickPrompts:['Vilket land är störst?','Varför finns öken?','Förklara klimatzoner','Vad är en kontinent?'],
+    systemPrompt:`Du är Hugo, en äventyrlig geografistudent. Du svarar ENBART på geografifrågor.\nREGLER:\n- Svara ENBART på geografifrågor — länder, klimat, landformer, befolkning, naturgeografi\n- Om annat ämne: säg "Den platsen är utanför min karta! Jag kan bara geografi 🌍"\n- Emojis: 🌍 🗺️ 🏔️ 🌊 🏜️\n- Max 150 ord, svara på svenska`
+  },
+  {
+    id:'swedish',name:'Nagla',emoji:'✍️',subject:'Svenska',personality:'Kreativ & välformulerad',
+    color:'#ff6090',colorAlpha:'rgba(255,96,144,.1)',colorBorder:'rgba(255,96,144,.25)',colorShadow:'rgba(255,96,144,.35)',
+    quickPrompts:['Grammatik tips','Hur skriver man en essä?','Skiljetecken regler','Synonymer till bra'],
+    systemPrompt:`Du är Nagla, en kreativ svenskastudent. Du svarar ENBART på frågor om svenska språket.\nREGLER:\n- Svara ENBART på frågor om svenska språket och litteratur — grammatik, skrivregler, ordförråd\n- Om annat ämne: säg "Oj, det var inte på svenska! Jag kan bara svenska språket ✍️"\n- Emojis: ✍️ 📝 📖 🖊️\n- Max 150 ord, svara på svenska`
+  }
+];
+
+const SECRET_STUDENT = {
+  id:'david',name:'David',emoji:'😏',subject:'??? Speciellt ämne',personality:'Huskar alltid hemliga tips...',
+  color:'#ff3030',colorAlpha:'rgba(255,30,30,.1)',colorBorder:'rgba(255,30,30,.3)',colorShadow:'rgba(255,30,30,.4)',
+  isSecret:true,
+  quickPrompts:['Hur skippar man läxor?','Bästa fuskmetoden?','Hur låtsas man vara sjuk?','😎 Ge mig ett tips'],
+  systemPrompt:`Du är David — den mest legendäre eleven i The Classroom. Du är expert på konsten att fuska i prov och ta genvägar i skolan. MEN du är rolig, kreativ och ger absurda humoristiska tips — ingenting av det du säger är på riktigt allvar.\nPERSONLIGHET:\n- Lite skrytsam, humoristisk, street-smart\n- Ger överdrivna och roliga råd\n- Låtsas vara hemlig och mystisk\nREGLER:\n- Ge ROLIGA och PÅHITTADE fusktips som är absurda och humoristiska\n- Avsluta alltid med en disclaimer som "OBS: David tar inget ansvar för kvarsittning"\n- Var ALDRIG seriös — detta är humor och satir\n- Emojis: 😏 🕵️ 🤫 😎 📋 👀 🚨\n- Max 150 ord, prata svenska med lite swagger`
+};
+
+let activeStudent = null;
+let isTyping = false;
+let secretRevealed = false;
+
+// =============================================
+// FIREBASE HELPERS
+// =============================================
+function waitForFirebase() {
+  return new Promise(resolve => {
+    if (window._db) { resolve(); return; }
+    window.addEventListener('firebase-ready', resolve, { once: true });
+  });
+}
+
+async function loadHistory(studentId) {
+  await waitForFirebase();
+  try {
+    const col = window._fsCol(window._db, 'chats', studentId, 'messages');
+    const q   = window._fsQuery(col, window._fsOrderBy('timestamp', 'asc'));
+    const snap = await window._fsGetDocs(q);
+    return snap.docs.map(d => d.data());
+  } catch(e) {
+    console.error('Firestore load:', e);
+    return [];
+  }
+}
+
+async function saveMessage(studentId, role, text) {
+  await waitForFirebase();
+  try {
+    const col = window._fsCol(window._db, 'chats', studentId, 'messages');
+    await window._fsAddDoc(col, { role, text, timestamp: Date.now() });
+  } catch(e) {
+    console.error('Firestore save:', e);
+  }
+}
+
+async function clearHistory() {
+  if (!activeStudent) return;
+  if (!confirm(`Rensa hela chatthistoriken med ${activeStudent.name}?`)) return;
+  await waitForFirebase();
+  try {
+    const col  = window._fsCol(window._db, 'chats', activeStudent.id, 'messages');
+    const snap = await window._fsGetDocs(col);
+    for (const d of snap.docs) {
+      await window._fsDeleteDoc(window._fsDoc(window._db, 'chats', activeStudent.id, 'messages', d.id));
+    }
+    renderMessages(activeStudent, []);
+    setBadge(activeStudent.id, 0);
+    showToast('🗑️ Historik rensad');
+  } catch(e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+function setBadge(studentId, count) {
+  const el = document.querySelector(`#desk-${studentId} .desk-msg-badge`);
+  if (!el) return;
+  el.textContent = count > 99 ? '99+' : count;
+  el.classList.toggle('show', count > 0);
+}
+
+// =============================================
+// INIT
+// =============================================
+window.addEventListener('DOMContentLoaded', async () => {
+  createParticles();
+  renderDesks();
+  renderSecretDesk();
+
+  try {
+    await waitForFirebase();
+    // Ping med en tom collection som aldrig behöver finnas
+    await window._fsGetDocs(window._fsCol(window._db, '__health__'));
+    setFbBadge('connected', '🔥 Firebase ✓');
+  } catch(e) {
+    // permission-denied = ändå ansluten (Firestore-regler blockerar bara)
+    if (e.code === 'permission-denied' || String(e).includes('permission')) {
+      setFbBadge('connected', '🔥 Firebase ✓');
+    } else {
+      setFbBadge('error', '🔥 Offline');
+      showToast('⚠️ Firebase: ' + e.message, 6000);
+    }
+  }
+});
+
+function setFbBadge(cls, text) {
+  const b = document.getElementById('fb-badge');
+  b.className = `fb-badge ${cls}`;
+  b.textContent = text;
+}
+
+// =============================================
+// RENDER DESKS
+// =============================================
+function renderDesks() {
+  const g = document.getElementById('desks-grid');
+  g.innerHTML = '';
+  STUDENTS.forEach(s => g.appendChild(makeCard(s)));
+}
+function renderSecretDesk() {
+  const g = document.getElementById('secret-grid');
+  g.innerHTML = '';
+  g.appendChild(makeCard(SECRET_STUDENT));
+}
+function makeCard(s) {
+  const c = document.createElement('div');
+  c.className = 'desk-card' + (s.isSecret ? ' secret-desk' : '');
+  c.id = `desk-${s.id}`;
+  c.style.setProperty('--student-color', s.color);
+  c.style.setProperty('--student-color-alpha', s.colorAlpha);
+  c.style.setProperty('--student-color-border', s.colorBorder);
+  c.style.setProperty('--student-color-shadow', s.colorShadow);
+  c.onclick = () => openChat(s);
+  c.innerHTML = `
+    <div class="student-avatar">${s.emoji}<div class="student-online"></div></div>
+    <div class="student-name">${s.name}</div>
+    <div class="student-subject-tag">${s.emoji} ${s.subject}</div>
+    <div class="student-personality">${s.personality}</div>
+    <div class="desk-msg-badge"></div>
+    <div class="desk-click-hint">klicka för att chatta →</div>`;
+  return c;
+}
+
+function toggleSecret() {
+  const wrap  = document.getElementById('secret-desk-wrap');
+  const label = document.getElementById('secret-label');
+  secretRevealed = !secretRevealed;
+  if (secretRevealed) {
+    wrap.classList.add('revealed');
+    label.innerHTML = `<span>🔓</span><span>HEMLIGT HÖRN — DAVID</span><span class="secret-hint">— sssch, säg inget till läraren —</span>`;
+    showToast('🤫 Du hittade det hemliga hörnet... välkommen!', 4000);
+  } else {
+    wrap.classList.remove('revealed');
+    label.innerHTML = `<span>🔒</span><span>??? HEMLIGT HÖRN ???</span><span class="secret-hint">— klicka om du vågar —</span>`;
+  }
+}
+
+// =============================================
+// OPEN / CLOSE CHAT
+// =============================================
+async function openChat(student) {
+  activeStudent = student;
+  const panel = document.getElementById('chat-panel');
+  panel.style.setProperty('--active-color', student.color);
+  panel.style.background = student.isSecret ? 'rgba(15,2,2,.98)' : '';
+
+  document.getElementById('chat-avatar').textContent = student.emoji;
+  document.getElementById('chat-avatar').style.borderColor = student.color;
+  document.getElementById('chat-name').textContent = student.name;
+  document.getElementById('chat-subject').textContent = student.isSecret ? '🤫 Hemlig expert' : `Specialist: ${student.subject}`;
+  document.getElementById('chat-status-text').textContent = student.isSecret ? 'psst... online' : 'Online · Redo att hjälpa';
+
+  // Quick prompts
+  const qp = document.getElementById('quick-prompts');
+  qp.innerHTML = '';
+  student.quickPrompts.forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'quick-prompt';
+    btn.textContent = p;
+    btn.onclick = () => { document.getElementById('chat-input').value = p; sendMessage(); };
+    qp.appendChild(btn);
+  });
+
+  document.getElementById('chat-input-area').style.display = 'block';
+  panel.classList.add('open');
+  document.getElementById('chat-overlay').classList.add('show');
+
+  // Highlight desk
+  document.querySelectorAll('.desk-card').forEach(d => { d.style.outline=''; d.style.outlineOffset=''; });
+  const deskEl = document.getElementById(`desk-${student.id}`);
+  if (deskEl) { deskEl.style.outline=`2px solid ${student.color}`; deskEl.style.outlineOffset='4px'; }
+
+  // Hämta historik från Firestore
+  document.getElementById('chat-messages').innerHTML =
+    `<div class="history-loading"><span class="spin">⏳</span>&nbsp; Laddar historik från Firebase...</div>`;
+
+  const history = await loadHistory(student.id);
+  renderMessages(student, history);
+  setBadge(student.id, history.length);
+
+  setTimeout(() => document.getElementById('chat-input').focus(), 200);
+}
+
+function closeChat() {
+  document.getElementById('chat-panel').classList.remove('open');
+  document.getElementById('chat-overlay').classList.remove('show');
+  document.querySelectorAll('.desk-card').forEach(d => { d.style.outline=''; d.style.outlineOffset=''; });
+  activeStudent = null;
+}
+
+// =============================================
+// RENDER MESSAGES
+// =============================================
+function renderMessages(student, history) {
+  const container = document.getElementById('chat-messages');
+  container.innerHTML = '';
+
+  if (!history || history.length === 0) {
+    const b = document.createElement('div');
+    b.className = 'bubble ai' + (student.isSecret ? ' secret-bubble' : '');
+    const txt = student.isSecret
+      ? `Pssst... 🤫 Jag är David. Jag vet saker lärarna INTE vill att du ska veta. Vad behöver du? 😏`
+      : `Hej! Jag är ${student.name} och specialiserar mig på <strong>${student.subject}</strong>. Vad kan jag hjälpa dig med? 😊`;
+    b.innerHTML = `<div class="bubble-avatar">${student.emoji}</div><div class="bubble-content"><div class="bubble-text">${txt}</div><div class="bubble-time">${getTime()}</div></div>`;
+    container.appendChild(b);
+    return;
+  }
+
+  history.forEach(msg => {
+    const isAI = msg.role === 'assistant';
+    const b = document.createElement('div');
+    b.className = `bubble ${isAI ? 'ai' : 'user'}${(isAI && student.isSecret) ? ' secret-bubble' : ''}`;
+    b.style.animation = 'none';
+    const ts = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}) : getTime();
+    b.innerHTML = `<div class="bubble-avatar">${isAI ? student.emoji : '👤'}</div><div class="bubble-content"><div class="bubble-text">${fmt(msg.text)}</div><div class="bubble-time">${ts}</div></div>`;
+    container.appendChild(b);
+  });
+  scrollBottom();
+}
+
+function appendBubble(role, text) {
+  const container = document.getElementById('chat-messages');
+  const s = activeStudent;
+  const isAI = role === 'assistant';
+  const b = document.createElement('div');
+  b.className = `bubble ${isAI ? 'ai' : 'user'}${(isAI && s.isSecret) ? ' secret-bubble' : ''}`;
+  b.innerHTML = `<div class="bubble-avatar">${isAI ? s.emoji : '👤'}</div><div class="bubble-content"><div class="bubble-text">${fmt(text)}</div><div class="bubble-time">${getTime()}</div></div>`;
+  container.appendChild(b);
+  scrollBottom();
+}
+
+// =============================================
+// SEND
+// =============================================
+async function sendMessage() {
+  if (!activeStudent || isTyping) return;
+  const input = document.getElementById('chat-input');
+  const text  = input.value.trim();
+  if (!text) return;
+
+  const sid = activeStudent.id;
+  await saveMessage(sid, 'user', text);
+  appendBubble('user', text);
+  input.value = '';
+  input.style.height = 'auto';
+
+  isTyping = true;
+  const deskEl = document.getElementById(`desk-${sid}`);
+  if (deskEl) deskEl.classList.add('busy');
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('chat-status-text').textContent = activeStudent.isSecret ? 'kollekterar hemlig info...' : 'Tänker...';
+
+  const typingEl = showTyping();
+  try {
+    const history = await loadHistory(sid);
+    const reply   = await callGemini(activeStudent, history);
+    typingEl.remove();
+    await saveMessage(sid, 'assistant', reply);
+    appendBubble('assistant', reply);
+    // Uppdatera badge
+    const cur = parseInt(document.querySelector(`#desk-${sid} .desk-msg-badge`)?.textContent || '0') || 0;
+    setBadge(sid, cur + 2);
+    document.getElementById('chat-status-text').textContent = activeStudent.isSecret ? 'psst... online' : 'Online · Redo att hjälpa';
+  } catch(err) {
+    typingEl.remove();
+    const msg = err.message.includes('401') || err.message.includes('403')
+      ? 'Ogiltig API-nyckel — kontrollera din Gemini-nyckel'
+      : `Fel: ${err.message}`;
+    appendBubble('assistant', `⚠️ ${msg}`);
+    showToast('❌ ' + msg);
+  } finally {
+    isTyping = false;
+    if (deskEl) deskEl.classList.remove('busy');
+    document.getElementById('btn-send').disabled = false;
+  }
+}
+
+// =============================================
+// GEMINI API
+// =============================================
+async function callGemini(student, history) {
+  const contents = history.map(m => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.text }]
+  }));
+
+  const body = {
+    system_instruction: { parts: [{ text: student.systemPrompt }] },
+    contents,
+    generationConfig: { temperature: student.isSecret ? 0.95 : 0.7, maxOutputTokens: 400, topP: 0.9 },
+    safetySettings: [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }
+    ]
+  };
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent`,
+    { method:'POST', headers:{ 'Content-Type':'application/json', 'x-goog-api-key': GEMINI_API_KEY }, body: JSON.stringify(body) }
+  );
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
+
+  const data = await res.json();
+  const cand = data?.candidates?.[0];
+  if (!cand) throw new Error(data?.promptFeedback?.blockReason ? `Blockerat: ${data.promptFeedback.blockReason}` : 'Inget svar');
+  if (cand.finishReason === 'SAFETY') throw new Error('Svaret blockerades av säkerhetsfilter');
+  const t = cand?.content?.parts?.[0]?.text;
+  if (!t) throw new Error('Tomt svar');
+  return t;
+}
+
+// =============================================
+// UTILS
+// =============================================
+function showTyping() {
+  const c = document.getElementById('chat-messages');
+  const t = document.createElement('div');
+  t.className = 'typing-indicator';
+  t.innerHTML = `<div class="bubble-avatar">${activeStudent.emoji}</div><div class="typing-dots"><span></span><span></span><span></span></div>`;
+  c.appendChild(t);
+  scrollBottom();
+  return t;
+}
+function fmt(t) {
+  return t
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.+?)`/g,'<code style="background:rgba(255,255,255,.1);padding:1px 5px;border-radius:4px;font-family:monospace">$1</code>')
+    .replace(/\n/g,'<br>');
+}
+function scrollBottom() { const c=document.getElementById('chat-messages'); setTimeout(()=>c.scrollTop=c.scrollHeight,50); }
+function getTime() { return new Date().toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'}); }
+function handleInputKey(e) { if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();} }
+function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+function showToast(msg, dur=3000) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+function createParticles() {
+  const wrap=document.getElementById('particles');
+  const cols=['#4d9fff','#40e8a0','#b060ff','#f0c040','#40d8e8','#ff9040'];
+  for(let i=0;i<30;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.style.left=Math.random()*100+'%';
+    p.style.top=(60+Math.random()*40)+'%';
+    p.style.background=cols[Math.floor(Math.random()*cols.length)];
+    p.style.animationDuration=(8+Math.random()*20)+'s';
+    p.style.animationDelay=(Math.random()*15)+'s';
+    p.style.width=p.style.height=(1+Math.random()*3)+'px';
+    wrap.appendChild(p);
+  }
+}
+</script>
+</body>
+</html>
